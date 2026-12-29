@@ -1,0 +1,13 @@
+[
+  {"source_id":"giu_official","enabled":false,"posts":{"task_id":"","contract_verified":false,"kind":"post","mapping":{"external_id":"postId","text":"text","published_at":"time","url":"url","reactions":"likes","comments":"comments","shares":"shares"}},"comments":{"task_id":"","contract_verified":false,"kind":"comment","url_input_key":"startUrls","mapping":{"external_id":"id","text":"text","published_at":"date","url":"url","reactions":"likes"}}},
+  {"source_id":"giu_students_2024","enabled":false,"posts":{"task_id":"","contract_verified":false,"kind":"post","mapping":{"external_id":"legacyId","text":"text","published_at":"time","url":"url","reactions":"likesCount","comments":"commentsCount"}}},
+  {"source_id":"giu_community","enabled":false,"posts":{"task_id":"","contract_verified":false,"kind":"post","mapping": {
+  "external_id": "legacyId",
+  "text": "text",
+  "published_at": "time",
+  "url": "url",
+  "reactions": "likesCount",
+  "comments": "commentsCount",
+  "shares": "sharesCount"
+}}}
+]

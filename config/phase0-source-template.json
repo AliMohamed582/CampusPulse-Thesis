@@ -1,0 +1,14 @@
+{
+  "source_id":"REPLACE_WITH_EXISTING_SOURCE_ID",
+  "canonical_url":null,"verified_visibility":null,"source_created_at":null,
+  "checked_at":null,"checked_by":null,"anonymous_access_test":null,
+  "platform_permission_ref":null,"institution_ethics_ref":null,"legal_basis_review_ref":null,
+  "approval_expires_at":null,"permitted_fields":[],"permitted_uses":[],
+  "media_retention_authorized":false,"minors_policy_ref":null,
+  "processor_transfer_review_ref":null,"retention_policy_ref":null,"deletion_contact_ref":null,
+  "actor_id":null,"actor_build_id":null,"saved_task_id":null,
+  "input_sha256":null,"output_fixture_sha256":null,
+  "pilot_budget_usd":null,"manual_reference_count":null,"matched_reference_count":null,
+  "oldest_observed":null,"newest_observed":null,"reply_depth_verified":null,
+  "coverage_limitations":[],"decision":"NO_GO","decision_reason":"Not yet assessed"
+}

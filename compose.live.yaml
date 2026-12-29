@@ -1,0 +1,44 @@
+# Use with: docker compose -f compose.yaml -f compose.live.yaml ...
+x-runtime: &runtime
+  build:
+    context: .
+    args: {EXTRAS: 'nlp,openai'}
+  env_file: .env
+  environment: &environment
+    DEPLOYMENT_MODE: live
+    EMBEDDING_MODE: bge-m3
+    INDEXING_MODE: deferred
+    HF_HOME: /models
+    MODEL_LOCAL_ONLY: 'true'
+  volumes:
+    - model-cache:/models
+    - ./config:/srv/config:ro
+services:
+  db:
+    restart: unless-stopped
+  model-init:
+    <<: *runtime
+    command: python -m app.model_init
+    environment:
+      <<: *environment
+      MODEL_LOCAL_ONLY: 'false'
+    profiles: [setup]
+  api:
+    <<: *runtime
+    restart: unless-stopped
+    command: ['sh', '-c', 'python -m app.preflight --model && exec uvicorn app.main:app --host 0.0.0.0 --port 8000']
+  indexer:
+    <<: *runtime
+    restart: unless-stopped
+    command: ['sh', '-c', 'python -m app.preflight --model && exec python -m app.indexer --watch']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+  scheduler:
+    <<: *runtime
+    restart: unless-stopped
+    command: python -m app.scheduler
+    profiles: [collection]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+volumes:
+  model-cache:

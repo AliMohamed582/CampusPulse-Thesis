@@ -1,0 +1,9 @@
+{
+  "warning":"Synthetic contract template. Replace field names with the approved actor build schema and test before enabling.",
+  "task_id":"", "contract_verified":false,
+  "kind":"comment", "url_input_key":"startUrls",
+  "mapping":{"external_id":"id","text":"text","published_at":"date","reactions":"likes"},
+  "children":{"field":"replies","contract":{
+    "kind":"reply","mapping":{"external_id":"id","text":"text","published_at":"date","reactions":"likes"}
+  }}
+}

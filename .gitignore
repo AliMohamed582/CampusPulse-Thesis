@@ -1,0 +1,68 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.live.example
+.streamlit/secrets.toml
+secrets.*
+credentials.*
+
+# Python and notebook runtime
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Private source exports and research data/results
+new dataset/
+private*/
+private_data/
+GIU*.json
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.jsonl
+*.zip
+*.tar
+*.gz
+*.parquet
+*.pkl
+*.pickle
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.backup
+*.bak
+action_log.csv
+playbook.csv
+*results*/
+outputs/
+logs/
+*.log
+*.tmp
+*.temp
+
+# Local indexes, models, and downloaded weights
+models/
+*.npz
+*.npy
+*.gguf
+*.onnx
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.model
+
+# OS/editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/

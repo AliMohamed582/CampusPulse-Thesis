@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GIU Research Evidence</title><link rel="stylesheet" href="/dashboard.css"></head>
+<body><main><h1>GIU Research Evidence</h1><p class="notice">Observed discussion does not establish enrollment influence. Synthetic and real sources must be analyzed separately.</p>
+<form id="connect"><label>Researcher API key <input id="key" type="password" required autocomplete="off"></label><button>Connect</button></form>
+<p id="status" role="status">Enter a local research key. It stays in memory for this page only.</p>
+<section><h2>Observed coverage</h2><table><thead><tr><th>Source</th><th>Records</th><th>Earliest observed</th><th>Latest observed</th></tr></thead><tbody id="coverage"></tbody></table><p>Observed date ranges do not prove complete history.</p></section>
+<form id="ask"><label>Source <select id="source" required></select></label><label>Research question <textarea id="question" dir="auto" minlength="3" maxlength="1000" required>What tuition concerns appear?</textarea></label><button>Find evidence</button></form>
+<section><h2>Evidence</h2><pre id="answer" dir="auto"></pre><div id="citations"></div></section>
+<section><h2>Topic mentions</h2><p>Distinct reviewed documents; small cells suppressed. Keyword labels are unvalidated.</p><pre id="topics"></pre></section>
+</main><script src="/dashboard.js"></script></body></html>
