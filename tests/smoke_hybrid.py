@@ -22,19 +22,27 @@ cases=[
 ('مواعيد الباص',{'sources':['Students group'],'generate':True},None),
 ('كم طالب سيسجل العام القادم؟',{'generate':True},'insufficient')]
 private=[]
-for question,filters,expected in cases:
+for case_number,(question,filters,expected) in enumerate(cases,1):
  p={**base,**filters,'question':question}; t=time.monotonic()
  r=ask_snapshot(p)
- if expected: assert r['status']==expected,(question,r['status'])
+ if expected: assert r['status']==expected,f'case {case_number} status mismatch'
  for c in r['citations']:
   assert c['source'] in p['sources']
   assert pd.Timestamp(p['after'])<=pd.Timestamp(c['date'])<pd.Timestamp(p['before'])
  if os.getenv('CAMPUSPULSE_PRIVATE_TEST_RESULTS'):
-  private.append(dict(question=question,filters=p,result=r))
-  Path(os.environ['CAMPUSPULSE_PRIVATE_TEST_RESULTS']).write_text(json.dumps(private,ensure_ascii=False,indent=2))
+  private.append(dict(case=case_number,sources=p['sources'],after=p['after'],before=p['before'],
+      scope=r['scope_records'],mode=r['mode'],status=r['status'],
+      generation_status=r.get('generation_status'),citation_count=len(r['citations']),
+      seconds=round(time.monotonic()-t,2)))
+  Path(os.environ['CAMPUSPULSE_PRIVATE_TEST_RESULTS']).write_text(
+      json.dumps(private,ensure_ascii=True,indent=2),encoding='utf-8')
  if r['status']=='generated':
-  assert all(c['quote'] in r['citations'][c['citation']-1]['excerpt'] for c in r['claims'])
+  grounded=all(c['quote'] in r['citations'][c['citation']-1]['excerpt'] for c in r['claims'])
+  if not grounded: raise AssertionError(f'case {case_number} generated claim grounding mismatch')
  if question=='How many comments?': assert r['counts']=={'Official page':1477}
  if r['status']=='retrieved' and not p.get('generate'): assert len(r['citations'])==3 and all(c['score_kind']=='RRF' for c in r['citations'])
- print(json.dumps(dict(question=question,sources=p['sources'],after=p['after'],before=p['before'],scope=r['scope_records'],mode=r['mode'],status=r['status'],generation_status=r.get('generation_status'),answer=r['answer'] if r['status']!='generated' else '[Generated draft withheld; direct quote validation passed]',citations=[{k:c[k] for k in ('source','date','kind','score_kind','score','reference')}|{k:c[k] for k in ('dense_score','lexical_score') if k in c} for c in r['citations']],seconds=round(time.monotonic()-t,2)),ensure_ascii=False),flush=True)
+ print(json.dumps(dict(case=case_number,sources=p['sources'],after=p['after'],before=p['before'],
+     scope=r['scope_records'],mode=r['mode'],status=r['status'],
+     generation_status=r.get('generation_status'),citation_count=len(r['citations']),
+     seconds=round(time.monotonic()-t,2)),ensure_ascii=True),flush=True)
 print('PASS hybrid smoke checks',flush=True)

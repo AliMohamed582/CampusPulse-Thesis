@@ -76,17 +76,17 @@ def main():
             except Exception: time.sleep(1)
         else: raise RuntimeError('Original API was not ready.')
         print('PASS original FastAPI readiness',flush=True)
-        tests=[('scholarships','giu_official','2020-01-01T00:00:00Z','2026-12-01T00:00:00Z',True),
-               ('مواعيد الباص','giu_students_2024','2026-09-01T00:00:00Z','2026-12-01T00:00:00Z',True),
-               ('registration','giu_community','2026-09-01T00:00:00Z','2026-12-01T00:00:00Z',True),
-               ('scholarships','giu_official','2010-01-01T00:00:00Z','2011-01-01T00:00:00Z',False)]
-        for question,source,after,before,expect in tests:
+        tests=[('registration','giu_official','2020-01-01T00:00:00Z','2026-12-01T00:00:00Z',True),
+               ('مصاريف','giu_students_2024','2026-09-01T00:00:00Z','2026-12-01T00:00:00Z',True),
+               ('مصاريف','giu_community','2026-09-01T00:00:00Z','2026-12-01T00:00:00Z',True),
+               ('scholarship','giu_official','2010-01-01T00:00:00Z','2011-01-01T00:00:00Z',False)]
+        for case_number,(question,source,after,before,expect) in enumerate(tests,1):
             a=get('/ask',dict(question=question,source=source,after=after,before=before,limit=3))
             cit=a['citations'];assert bool(cit)==expect
             assert all(c['source_id']==source and pd.Timestamp(after)<=pd.Timestamp(c['published_at'])<pd.Timestamp(before) for c in cit)
             audit=get('/audit/'+a['query_id'])
             assert sum(bool(h['cited']) for h in audit['hits'])==len(cit)
-            print('PASS',question,source,'citations',len(cit),'actual dates',[c['published_at'][:10] for c in cit],
+            print('PASS case',case_number,source,'citations',len(cit),
                   'dense hits',sum(h['dense_rank'] is not None for h in audit['hits']),'lexical hits',sum(h['lexical_rank'] is not None for h in audit['hits']),flush=True)
     finally: server.terminate();server.wait(timeout=15)
 if __name__=='__main__':main()

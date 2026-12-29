@@ -24,17 +24,17 @@ cases=[
 ("bus",{"after":"2010-01-01","before":"2010-02-01"},"insufficient")]
 df=pd.read_csv(data)
 print("Corpus:",{k:h[k] for k in ['posts','comments','passages','mode']})
-for question,filters,expected in cases:
+for case_number,(question,filters,expected) in enumerate(cases,1):
  payload={**base,**filters,"question":question}
  r=ask_snapshot(payload)
- assert r["status"]==expected,(question,r["status"])
+ assert r["status"]==expected,f"case {case_number} status mismatch"
  if r["mode"]=="structured-count" and "compare" not in question.lower() and "قارن" not in question:
   expected_count=int(((df.type=="comment")&df.source.isin(payload["sources"])).sum())
   assert sum(r["counts"].values())==expected_count
  for c in r["citations"]:
   assert c["source"] in payload["sources"]
   assert pd.Timestamp(payload["after"])<=pd.Timestamp(c["date"])<pd.Timestamp(payload["before"])
- print("PASS",question,r["status"],len(r["citations"]))
+ print("PASS case",case_number,r["status"],len(r["citations"]))
 try: ask_snapshot({**base,"question":"bus","snapshot_sha256":"bad"})
 except RuntimeError: print("PASS mismatch rejected")
 else: raise AssertionError("Mismatched snapshots accepted")

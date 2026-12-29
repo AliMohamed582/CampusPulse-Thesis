@@ -188,7 +188,9 @@ unit-test suite:
 
 Run these only in an approved local environment with disposable test services.
 They exercise configured system behavior; they are not model-quality or
-research-validity evaluations. For a syntax-only check that needs no data:
+research-validity evaluations. Smoke-test output is limited to case status and
+aggregate metadata; it does not print retrieved text excerpts. For a syntax-only
+check that needs no data:
 
 ```powershell
 python -m compileall -q app app.py core.py prepare.py process_facebook_datasets.py sentiment_analysis.py rag_client.py
