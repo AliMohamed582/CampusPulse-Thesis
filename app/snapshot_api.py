@@ -14,7 +14,8 @@ from pydantic import BaseModel, Field
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import core
-from app.nlp import split_text, redact as redact_backend
+from app.nlp import split_text
+from app.publication_safety import safe_text
 
 app = FastAPI(title="Campus Pulse local evidence service", version="0.3.0")
 class Question(BaseModel):
@@ -28,10 +29,6 @@ class Question(BaseModel):
     retrieval: Literal["lexical","hybrid"] = "lexical"
 
 def sha(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-def safe_text(text):
-    text = redact_backend(core.redact(text))
-    # Strip remaining explicit handles, URLs, email addresses and student IDs.
-    return re.sub(r'(?<!\w)@[\w.]+|https?://\S+|www\.\S+|[\w.+-]+@[\w.-]+\.[\w.]+','[redacted]',text)
 
 @lru_cache(maxsize=2)
 def index(path, digest):
@@ -95,10 +92,19 @@ def ask(q:Question):
         kind='post' if re.search(r'posts|المنشورات',question) else 'comment' if re.search(r'comments|التعليقات',question) else None
         vals=d if kind is None else d[d.type==kind]
         counts=vals.groupby('source').size().to_dict()
-        return dict(result, mode="structured-count",status="answered",answer=f"{len(vals)} matching {'records' if kind is None else kind+'s'} in the selected corpus.",counts=counts)
+        if arabic:
+            noun={"post":"منشور","comment":"تعليق",None:"سجل"}[kind]
+            answer=f"يوجد {len(vals):,} {noun} في السجلات المطابقة للمصادر والفترة المحددة."
+        else:
+            answer=f"{len(vals)} matching {'records' if kind is None else kind+'s'} in the selected corpus."
+        return dict(result, mode="structured-count",status="answered",answer=answer,counts=counts)
     if re.fullmatch(r'(compare (posts and comments|record counts) by source\??|قارن عدد (المنشورات والتعليقات|السجلات) حسب المصدر[؟?]?)',question):
         counts=pd.crosstab(d.source,d.type).reindex(columns=['post','comment'],fill_value=0)
-        return dict(result,mode="structured-count",status="answered",answer="; ".join(f"{s}: {r.post} posts, {r.comment} comments" for s,r in counts.iterrows()),counts=counts.to_dict('index'))
+        if arabic:
+            answer="؛ ".join(f"{s}: {r.post} منشور، {r.comment} تعليق" for s,r in counts.iterrows())
+        else:
+            answer="; ".join(f"{s}: {r.post} posts, {r.comment} comments" for s,r in counts.iterrows())
+        return dict(result,mode="structured-count",status="answered",answer=answer,counts=counts.to_dict('index'))
     if re.search(r'next year|will enroll|forecast|predict|السنه القادمه|العام القادم|سيسجل|توقع',question):
         return insufficient("The corpus contains observed discussion, not enrollment outcomes or forecasts.")
     if re.search(r'how many|what (share|percentage)|كم عدد|نسبه|percent',question):

@@ -1,6 +1,8 @@
 """CampusPulse action dashboard. Run: streamlit run app.py"""
 import base64
+import hashlib
 import io
+import os
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -9,8 +11,10 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import core
+from app.publication_safety import safe_text
+from rag_client import ask_snapshot, build_snapshot_payload, file_sha256
 
-DATA, LOG, PLAYBOOK = Path("campuspulse_data.csv"), Path("action_log.csv"), Path("playbook.csv")
+DATA, LOG, PLAYBOOK = Path(os.getenv("CAMPUSPULSE_DATA", "campuspulse_data.csv")), Path("action_log.csv"), Path("playbook.csv")
 OWN = "Official page"
 BLUE, CYAN, AMBER, GREEN, GREY, RED, INK, MUTED = "#2563eb", "#00a3c7", "#f2a600", "#0e9f6e", "#c3cddb", "#d6212a", "#231f20", "#666666"
 SIGNAL = {"Above usual": GREEN, "Around usual": BLUE, "Below usual": RED, "Too few posts": GREY}
@@ -188,6 +192,11 @@ def plural(n, one, many=None):
 def load(raw, name, stamp):
     read = pd.read_excel if name.endswith(".xlsx") else pd.read_csv
     return core.load(read(io.BytesIO(raw) if raw else name, dtype={"id": str}))
+
+
+@st.cache_data(show_spinner=False)
+def cached_file_sha256(path, size, modified_ns):
+    return file_sha256(path)
 
 
 def read_log():
@@ -576,7 +585,7 @@ def content_page():
     m = p.groupby(p["date"].dt.to_period("M"))["interactions"].agg(median="median", posts="size").tail(12).reset_index()
     full = m[m["posts"] >= 3]
     best = full.loc[full["median"].idxmax()] if len(full) else None
-    say = take(f"{best['date']:%B} was the strongest month, with a median of {best['median']:.0f} from {best.posts} posts.") if best is not None else ""
+    say = take(f"{best['date'].strftime('%B')} was the strongest month, with a median of {best['median']:.0f} from {best.posts} posts.") if best is not None else ""
     panel("Results month by month", say + columns_html(m.assign(name=m["date"].dt.strftime("%b"), signal="")), "Median interactions, latest 12 months that have posts. The number of posts is under each column.")
     st.header("Posts to complete")
     st.caption("These posts still have unanswered questions under them. Add the missing detail to the post, then reply.")
@@ -617,6 +626,77 @@ def search_page():
     else:
         st.html('<div class="lead">Search by a popular topic, or write your own.</div>'
                 '<div class="sub">Results show the original posts and comments. The search also finds close matches, but it does not write an answer.</div>')
+    st.header("Ask the evidence assistant")
+    st.caption("Ask in Arabic or English. Counts use the complete filtered records when supported; other numerical questions abstain rather than estimate from excerpts.")
+    first_date, last_date = d["date"].min().date(), d["date"].max().date()
+    with st.container(border=True, key="card-rag"):
+        st.caption(f"Sources: {', '.join(chosen)} · Date range starts within the current {period} filter.")
+        with st.form("rag-question", border=False):
+            question = st.text_area("Question in Arabic or English", key="rag_question",
+                                    placeholder="For example: How many comments? / كم عدد التعليقات؟", height=100)
+            date_col, retrieval_col, generation_col = st.columns([2, 1, 1], vertical_alignment="bottom")
+            evidence_dates = date_col.date_input("Evidence date range", value=(first_date, last_date),
+                                                 min_value=first_date, max_value=last_date, key="rag_date_range")
+            retrieval_label = retrieval_col.selectbox("Retrieval mode", ["Lexical", "Hybrid"], key="rag_retrieval_mode",
+                                                       help="Hybrid requires the optional local BGE-M3 model and private semantic index.")
+            generate = generation_col.checkbox("Local cited draft", key="rag_generate",
+                                                help="Uses only the configured local model. The draft is not a verified conclusion.")
+            submitted = st.form_submit_button("Ask the evidence service", type="primary", key="rag_submit")
+        st.caption("Retrieved excerpts and record identifiers are intentionally hidden. Generated drafts remain subject to human review.")
+        if submitted:
+            if len(evidence_dates) != 2:
+                st.error("Choose both a start date and an end date.")
+            else:
+                try:
+                    if up:
+                        snapshot_sha256 = hashlib.sha256(up.getvalue()).hexdigest()
+                    else:
+                        data_stat = DATA.stat()
+                        snapshot_sha256 = cached_file_sha256(str(DATA), data_stat.st_size, data_stat.st_mtime_ns)
+                    payload = build_snapshot_payload(question, chosen, evidence_dates[0], evidence_dates[1],
+                                                     snapshot_sha256, retrieval_label.lower(), generate)
+                    response = ask_snapshot(payload)
+                except (OSError, RuntimeError, ValueError) as error:
+                    st.error(str(error))
+                else:
+                    status, answer = response.get("status"), response.get("answer")
+                    if not isinstance(answer, str):
+                        st.error("Evidence service returned a response without a readable answer.")
+                    elif status == "insufficient":
+                        st.warning(safe_text(answer))
+                    elif status in {"answered", "retrieved", "generated"}:
+                        st.text(safe_text(answer))
+                    else:
+                        st.error("Evidence service returned an unrecognized response.")
+                    if response.get("mode") == "structured-count":
+                        st.caption("Structured calculation over all records matching the selected filters.")
+                        counts = response.get("counts", {})
+                        count_rows = []
+                        if isinstance(counts, dict):
+                            for source, values in counts.items():
+                                if isinstance(values, dict):
+                                    count_rows.append({"Source": safe_text(source),
+                                                      **{safe_text(kind): int(value) for kind, value in values.items()}})
+                                elif isinstance(values, (int, float)):
+                                    count_rows.append({"Source": safe_text(source), "Records": int(values)})
+                        if count_rows:
+                            st.dataframe(pd.DataFrame(count_rows), hide_index=True, width="stretch")
+                    if response.get("generation_note"):
+                        st.caption(safe_text(response["generation_note"]))
+                    citations = response.get("citations", [])
+                    if isinstance(citations, list) and citations:
+                        st.subheader("Numbered citations")
+                        for number, citation in enumerate(citations, 1):
+                            if not isinstance(citation, dict):
+                                st.error("Evidence service returned a malformed citation.")
+                                break
+                            try:
+                                published = datetime.fromisoformat(str(citation["date"]).replace("Z", "+00:00")).strftime("%d %b %Y")
+                            except (KeyError, TypeError, ValueError):
+                                published = "Date unavailable"
+                            source = safe_text(citation.get("source", "Unknown source"))
+                            kind = safe_text(citation.get("kind", "evidence"))
+                            st.write(f"[{number}] {source} · {published} · {kind}")
     with st.container(border=True, key="card-search"):
         with st.form("own-topic", border=False):
             st.markdown("**Write your own topic**  \n:gray[:small[Type any word or question in English or Arabic, for example deposit, scholarship or مواعيد الباص.]]")

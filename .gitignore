@@ -42,6 +42,7 @@ GIU*.json
 *.bak
 action_log.csv
 playbook.csv
+app_legacy.py
 *results*/
 outputs/
 logs/

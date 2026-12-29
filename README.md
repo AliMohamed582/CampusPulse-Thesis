@@ -17,8 +17,10 @@ Pattern-based redaction is not a guarantee of anonymity.
 - **Preparation scripts:** `process_facebook_datasets.py` cleans authorized raw
   exports; `prepare.py` joins approved classification/sentiment results and
   source metadata into the dashboard snapshot.
-- **Dashboard:** `app.py` and `core.py` implement the Streamlit analytics and
-  response-planning interface.
+- **Dashboard:** `app.py` and `core.py` implement the Streamlit analytics,
+  response-planning interface, and Search records evidence assistant. The
+  assistant uses the local snapshot API and displays numbered source/date
+  citations without source excerpts or record identifiers.
 - **Snapshot RAG:** `app.snapshot_api` provides a local, no-database extractive
   evidence API used by the dashboard. Lexical retrieval works without model
   downloads. Hybrid retrieval and optional local drafts use separately
@@ -118,15 +120,23 @@ python -m uvicorn app.snapshot_api:app --host 127.0.0.1 --port 8765
 ```
 
 In a second terminal, activate the same environment and run the dashboard from
-the project directory:
+the project directory. Point both processes to the same authorized snapshot:
 
 ```powershell
-streamlit run app.py --server.address 127.0.0.1
+$env:CAMPUSPULSE_DATA = "C:\private\authorized-campus-data\campuspulse_data.csv"
+python -m streamlit run app.py --server.address 127.0.0.1
 ```
 
 Open the local URL printed by Streamlit. Keep both services bound to loopback;
 the snapshot API has no public authentication. Use only approved data and do not
 expose this service to a network.
+
+On **Search records**, the evidence assistant inherits the selected Facebook
+sources, and lets you choose a date range within the dashboard's current period.
+Supported count questions are calculated across matching records; unsupported
+numerical questions return an insufficient-evidence message instead of an
+excerpt-based estimate. The dashboard notebook preserves its earlier source
+code in `app_legacy.py` and cannot overwrite the maintained `app.py`.
 
 Lexical retrieval is the default and needs no AI weights. Optional hybrid
 retrieval and local draft generation need `pip install -r requirements-local-models.txt`
