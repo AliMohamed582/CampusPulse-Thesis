@@ -130,7 +130,7 @@ def window(df, days):
     end = df["date"].max()
     if days is None:
         return df, df.iloc[0:0], []
-    start, before = end - pd.Timedelta(days=days), end - pd.Timedelta(days=2 * days)
+    start, before = end - pd.to_timedelta(days, unit="D"), end - pd.to_timedelta(2 * days, unit="D")
     first = df[df["type"] == "comment"].groupby("source")["date"].min()
     covered = [s for s, d in first.items() if d <= before]
     return (df[df["date"] > start],

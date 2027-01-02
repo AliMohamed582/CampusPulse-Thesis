@@ -14,11 +14,13 @@ import core
 from app.publication_safety import safe_text
 from rag_client import ask_snapshot, build_snapshot_payload, file_sha256
 
-DATA, LOG, PLAYBOOK = Path(os.getenv("CAMPUSPULSE_DATA", "campuspulse_data.csv")), Path("action_log.csv"), Path("playbook.csv")
+ROOT = Path(__file__).resolve().parent
+DATA = Path(os.getenv("CAMPUSPULSE_DATA") or ROOT / "campuspulse_data.csv").expanduser().resolve()
+LOG, PLAYBOOK = ROOT / "action_log.csv", ROOT / "playbook.csv"
 OWN = "Official page"
 BLUE, CYAN, AMBER, GREEN, GREY, RED, INK, MUTED = "#2563eb", "#00a3c7", "#f2a600", "#0e9f6e", "#c3cddb", "#d6212a", "#231f20", "#666666"
 SIGNAL = {"Above usual": GREEN, "Around usual": BLUE, "Below usual": RED, "Too few posts": GREY}
-LOGO = Path("giu_logo.png")
+LOGO = ROOT / "giu_logo.png"
 STATUSES = ["New", "Assigned", "Done", "Not relevant"]
 BADGE = {"Act now": ("▲", "#a32020", "#fde8ea"), "Plan": ("●", "#1d4ed8", "#dbe7fd"), "Watch": ("○", "#334155", "#e2e8f0")}
 
@@ -626,7 +628,7 @@ def search_page():
     else:
         st.html('<div class="lead">Search by a popular topic, or write your own.</div>'
                 '<div class="sub">Results show the original posts and comments. The search also finds close matches, but it does not write an answer.</div>')
-    st.header("Ask the evidence assistant")
+    st.header("Ask the evidence (RAG)")
     st.caption("Ask in Arabic or English. Counts use the complete filtered records when supported; other numerical questions abstain rather than estimate from excerpts.")
     first_date, last_date = d["date"].min().date(), d["date"].max().date()
     with st.container(border=True, key="card-rag"):
@@ -758,7 +760,13 @@ def data_page():
 
 # ---------- navigation and filters ----------
 DESK = st.Page(response_desk, title="Response desk", icon=":material/forum:")
-SEARCH = st.Page(search_page, title="Search records", icon=":material/search:")
+SEARCH = st.Page(
+    search_page,
+    title="Ask the evidence (RAG)",
+    icon=":material/travel_explore:",
+    url_path="rag_page",
+    help="Ask questions over the local snapshot, filter sources and dates, and inspect numbered citations.",
+)
 PAGES = [st.Page(action_centre, title="Action centre", icon=":material/flag:", default=True), DESK,
          st.Page(issue_page, title="Issues", icon=":material/warning:"), st.Page(content_page, title="Content results", icon=":material/bar_chart:"),
          SEARCH, st.Page(data_page, title="Data and method", icon=":material/info:")]
@@ -781,7 +789,7 @@ one, *cols = st.columns([1.1, *[1.25] * len(names)], vertical_alignment="bottom"
 period = one.selectbox("Period", list(core.PERIODS), index=2, key="period")
 scope = everything[everything["source"].isin(chosen)]
 d, before, covered = core.window(scope, core.PERIODS[period])
-since = scope["date"].max() - pd.Timedelta(days=core.PERIODS[period]) if core.PERIODS[period] else pd.Timestamp.min
+since = scope["date"].max() - pd.to_timedelta(core.PERIODS[period], unit="D") if core.PERIODS[period] else pd.Timestamp.min
 counts = everything[~everything["is_ad"] & (everything["date"] > since)]["source"].value_counts()
 for i, (col, name) in enumerate(zip(cols, names)):
     on = name in chosen

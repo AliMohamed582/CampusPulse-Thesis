@@ -18,7 +18,7 @@ Pattern-based redaction is not a guarantee of anonymity.
   exports; `prepare.py` joins approved classification/sentiment results and
   source metadata into the dashboard snapshot.
 - **Dashboard:** `app.py` and `core.py` implement the Streamlit analytics,
-  response-planning interface, and Search records evidence assistant. The
+  response-planning interface, and the **Ask the evidence (RAG)** page. The
   assistant uses the local snapshot API and displays numbered source/date
   citations without source excerpts or record identifiers.
 - **Snapshot RAG:** `app.snapshot_api` provides a local, no-database extractive
@@ -115,23 +115,28 @@ Generate the private `campuspulse_data.csv` as described above. Start the
 snapshot API in one PowerShell terminal:
 
 ```powershell
-$env:CAMPUSPULSE_DATA = "C:\private\authorized-campus-data\campuspulse_data.csv"
-python -m uvicorn app.snapshot_api:app --host 127.0.0.1 --port 8765
+Set-Location "C:\path\to\CampusPulse-Thesis-git"
+$env:CAMPUSPULSE_DATA = (Resolve-Path "C:\private\authorized-campus-data\campuspulse_data.csv").Path
+$env:CAMPUSPULSE_RAG_URL = "http://127.0.0.1:8765/ask"
+.\.venv\Scripts\python.exe -m uvicorn app.snapshot_api:app --host 127.0.0.1 --port 8765
 ```
 
-In a second terminal, activate the same environment and run the dashboard from
-the project directory. Point both processes to the same authorized snapshot:
+Leave the API terminal running. In a second PowerShell terminal, point the
+dashboard to the same authorized snapshot and start Streamlit:
 
 ```powershell
-$env:CAMPUSPULSE_DATA = "C:\private\authorized-campus-data\campuspulse_data.csv"
-python -m streamlit run app.py --server.address 127.0.0.1
+Set-Location "C:\path\to\CampusPulse-Thesis-git"
+$env:CAMPUSPULSE_DATA = (Resolve-Path "C:\private\authorized-campus-data\campuspulse_data.csv").Path
+$env:CAMPUSPULSE_RAG_URL = "http://127.0.0.1:8765/ask"
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501
 ```
 
-Open the local URL printed by Streamlit. Keep both services bound to loopback;
-the snapshot API has no public authentication. Use only approved data and do not
-expose this service to a network.
+Open `http://localhost:8501` and select **Ask the evidence (RAG)** in the
+sidebar. The direct page URL is `http://localhost:8501/rag_page`. Keep both
+services bound to loopback; the snapshot API has no public authentication.
+Use only approved data and do not expose this service to a network.
 
-On **Search records**, the evidence assistant inherits the selected Facebook
+The evidence assistant inherits the selected Facebook
 sources, and lets you choose a date range within the dashboard's current period.
 Supported count questions are calculated across matching records; unsupported
 numerical questions return an insufficient-evidence message instead of an

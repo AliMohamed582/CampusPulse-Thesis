@@ -18,6 +18,9 @@ from app.nlp import split_text
 from app.publication_safety import safe_text
 
 app = FastAPI(title="Campus Pulse local evidence service", version="0.3.0")
+DEFAULT_DATA = Path(__file__).resolve().parents[1] / "campuspulse_data.csv"
+
+
 class Question(BaseModel):
     question: str = Field(min_length=3,max_length=1000)
     sources: list[str] = Field(min_length=1)
@@ -43,7 +46,7 @@ def index(path, digest):
     return df,p,v,X
 
 def corpus():
-    path = Path(os.environ.get("CAMPUSPULSE_DATA","campuspulse_data.csv")).resolve()
+    path = Path(os.environ.get("CAMPUSPULSE_DATA") or DEFAULT_DATA).expanduser().resolve()
     if not path.is_file(): raise HTTPException(503,"Prepared snapshot is missing.")
     digest=sha(path)
     return digest,index(str(path),digest)
